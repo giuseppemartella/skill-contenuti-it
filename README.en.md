@@ -34,7 +34,7 @@ Each skill splits the work in two: a **script** runs the mechanical checks (regu
 
 ## Quality
 
-- **Automated tests** on the scripts and on repository consistency, on every push, with Python 3.9 and 3.13.
+- **Automated tests** on the scripts and on repository consistency, on every push, with Python 3.11 and 3.13.
 - **Eval cases** for `claude plugin eval`: for each skill, three prompts where it should trigger and one where it shouldn’t, with grading criteria written in advance.
 - **Export check** before every push, so client names, local paths or credentials never get published by mistake.
 

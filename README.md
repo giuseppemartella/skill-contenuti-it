@@ -74,7 +74,7 @@ Leggono Markdown, testo, Word (.docx), HTML e URL.
 
 ## Qualità
 
-- **Test automatici** sugli script e sulla coerenza del repository, a ogni push, con Python 3.9 e 3.13: `python3 -m unittest discover -s tests -v`.
+- **Test automatici** sugli script e sulla coerenza del repository, a ogni push, con Python 3.11 e 3.13: `python3 -m unittest discover -s tests -v`.
 - **Casi di prova** per `claude plugin eval`: per ogni skill tre richieste in cui deve attivarsi e una in cui non deve, con criteri di giudizio scritti prima. Dalla cartella del plugin:
   ```bash
   claude plugin eval . --tag rapido --allow-tools Write "Bash(python3 *)"
