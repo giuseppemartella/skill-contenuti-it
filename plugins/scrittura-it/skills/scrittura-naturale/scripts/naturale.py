@@ -2,11 +2,18 @@
 """Trova gli schemi tipici della scrittura generata dall’AI in un testo italiano.
 
 Uso:
-    python3 naturale.py SORGENTE [--json] [--max-indice N]
+    python3 naturale.py SORGENTE [--json] [--max-indice N] [--apostrofi] [--soglie FILE]
 
 SORGENTE può essere un file Markdown o di testo, un Word (.docx), un file HTML
 o un URL. Lo script non modifica niente: produce un rapporto. Con --max-indice
 esce con codice 1 se l’indice supera la soglia (utile negli hook e nei test).
+Con --apostrofi conta anche gli apostrofi dritti (') tra due lettere, come
+indicatore a parte: non entra nell’indice e salta i blocchi di codice, il codice
+in linea, gli indirizzi web e i tag HTML.
+
+Le frasi più lunghe di «frase_lunga_parole» (soglie.json, accanto allo script) sono
+un indicatore a parte, senza punti: non entrano nell’indice. Con --soglie si passa
+un file con valori propri; quelli mancanti restano predefiniti.
 
 Solo libreria standard di Python 3.9 o successivo.
 """
@@ -24,12 +31,23 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from documento import blocchi, frasi, leggi, parole, pulisci  # noqa: E402
 from schemi import CONNETTIVI_INIZIALI, MINUSCOLE_NEI_TITOLI, SCHEMI  # noqa: E402
 
-VERSIONE = "0.1.0"
+VERSIONE = "0.2.0"
 # Fasce dell’indice (punti ogni 1.000 parole). Valori iniziali, da calibrare
 # sui propri testi: vedi references/regole.md.
 FASCE = ((8.0, "basso"), (20.0, "medio"))
+SOGLIE_PREDEFINITE = Path(__file__).resolve().parent / "soglie.json"
 
 _COMPILATI = [(s, [re.compile(r, re.IGNORECASE) for r in s["regex"]]) for s in SCHEMI]
+_ECCEZIONI = {
+    s["id"]: [(re.compile(e["espressione"], re.IGNORECASE), re.compile(e["se_nel_paragrafo"], re.IGNORECASE))
+              for e in s.get("eccezioni", [])]
+    for s in SCHEMI
+}
+_CODICE_IN_LINEA = re.compile(r"`[^`\n]*`")
+_DESTINAZIONI = re.compile(r"\]\([^)]*\)")
+_INDIRIZZI = re.compile(r"https?://\S+")
+_TAG_HTML = re.compile(r"<[^>]+>")
+_APOSTROFO_DRITTO = re.compile(r"(?<=[^\W\d_])'(?=\w)")
 _VIRGOLETTE = re.compile(r"«[^»]{1,300}»|“[^”]{1,300}”|\"[^\"]{1,300}\"")
 
 
@@ -43,6 +61,24 @@ def _segnalazione(codice, nome, peso, giudizio, riga, estratto, consiglio):
             "riga": riga, "estratto": estratto, "consiglio": consiglio}
 
 
+def carica_soglie(percorso: str | None = None) -> dict:
+    with open(percorso or SOGLIE_PREDEFINITE, encoding="utf-8") as file:
+        return json.load(file)
+
+
+def apostrofi_dritti(markdown: str) -> dict:
+    """Conta gli apostrofi dritti tra due lettere («c'è»), fuori dal codice."""
+    righe = []
+    for blocco in blocchi(markdown):
+        if blocco.tipo == "codice":
+            continue
+        testo = blocco.testo
+        for espressione in (_CODICE_IN_LINEA, _DESTINAZIONI, _INDIRIZZI, _TAG_HTML):
+            testo = espressione.sub(" ", testo)
+        righe += [blocco.riga] * len(_APOSTROFO_DRITTO.findall(testo))
+    return {"quanti": len(righe), "righe": sorted(set(righe))}
+
+
 def livello(indice: float) -> str:
     for soglia, nome in FASCE:
         if indice < soglia:
@@ -50,8 +86,15 @@ def livello(indice: float) -> str:
     return "alto"
 
 
-def analizza(markdown: str) -> dict:
-    """Analizza un testo Markdown e restituisce il rapporto come dizionario."""
+def analizza(markdown: str, apostrofi: bool = False, soglie: dict | None = None) -> dict:
+    """Analizza un testo Markdown e restituisce il rapporto come dizionario.
+
+    Con apostrofi=True il rapporto ha anche la chiave «apostrofi_dritti»
+    (altrimenti None). Gli indicatori (apostrofi, frasi lunghe) non entrano mai
+    nei punti né nell’indice. «soglie» sostituisce voci di soglie.json."""
+    cfg = carica_soglie()
+    if soglie:
+        cfg.update(soglie)
     tutti = [b for b in blocchi(markdown) if b.tipo in ("titolo", "paragrafo", "elenco", "tabella")]
     corpo = [b for b in tutti if b.tipo != "titolo"]
     titoli = [b for b in tutti if b.tipo == "titolo"]
@@ -72,6 +115,9 @@ def analizza(markdown: str) -> dict:
                     if any(trovato.start() < f and trovato.end() > i for i, f in spazi):
                         continue
                     if any(i <= trovato.start() and trovato.end() <= f for i, f in citazioni):
+                        continue
+                    if any(espr.search(trovato.group(0)) and contesto.search(testo)
+                           for espr, contesto in _ECCEZIONI[schema["id"]]):
                         continue
                     spazi.append((trovato.start(), trovato.end()))
                     segnalazioni.append(_segnalazione(
@@ -157,6 +203,19 @@ def analizza(markdown: str) -> dict:
             f"{grassetti} grassetti ({grassetti_mille:.1f} ogni 1.000 parole)",
             "Tieni il grassetto per pochi concetti chiave, non per ogni frase."))
 
+    # 6b. Paragrafi che aprono quasi tutti in grassetto. Word e HTML non portano
+    # il grassetto fino allo script: il controllo vale per i file Markdown.
+    paragrafi = [b for b in corpo if b.tipo == "paragrafo"]
+    in_grassetto = [b for b in paragrafi if re.match(r"(?:\*\*|__)\S", b.testo)]
+    if len(paragrafi) >= 6 and len(in_grassetto) / len(paragrafi) > 0.5:
+        segnalazioni.append(_segnalazione(
+            "GRASSAP", "Paragrafi che aprono in grassetto", 1, "dubbio", in_grassetto[0].riga,
+            f"{len(in_grassetto)} paragrafi su {len(paragrafi)} cominciano in grassetto",
+            "Tieni il grassetto per pochi concetti chiave; non aprire ogni paragrafo con una frase in evidenza."))
+
+    # 6c. Indicatore: frasi oltre la soglia (parole separate da spazi). Senza punti.
+    righe_lunghe = [b.riga for b, f in frasi_corpo if len(f.split()) > cfg["frase_lunga_parole"]]
+
     # 7. Ritmo: frasi tutte della stessa lunghezza.
     lunghezze = [len(parole(f)) for b, f in frasi_corpo if b.tipo == "paragrafo" and len(parole(f)) >= 3]
     variazione = None
@@ -190,7 +249,10 @@ def analizza(markdown: str) -> dict:
             "lineette_ogni_mille": round(trattini_mille, 1),
             "esclamativi": esclamativi,
             "grassetti_ogni_mille": round(grassetti_mille, 1),
+            "frasi_lunghe": {"soglia": cfg["frase_lunga_parole"], "quante": len(righe_lunghe),
+                             "righe": sorted(set(righe_lunghe))},
         },
+        "apostrofi_dritti": apostrofi_dritti(markdown) if apostrofi else None,
         "segnalazioni": segnalazioni,
     }
 
@@ -223,8 +285,15 @@ def in_markdown(rapporto: dict, sorgente: str) -> str:
         "",
         f"- Frasi: {i['frasi']} · lunghezza media: {i['lunghezza_media_frasi']} parole · variazione: {i['variazione_lunghezza']}",
         f"- Lineette ogni 1.000 parole: {i['lineette_ogni_mille']} · punti esclamativi: {i['esclamativi']} · grassetti ogni 1.000 parole: {i['grassetti_ogni_mille']}",
-        "",
+        f"- Frasi oltre {i['frasi_lunghe']['soglia']} parole: {i['frasi_lunghe']['quante']}"
+        + (f" (righe {', '.join(map(str, i['frasi_lunghe']['righe']))})" if i['frasi_lunghe']['righe'] else "")
+        + " · indicatore, senza punti",
     ]
+    if r.get("apostrofi_dritti") is not None:
+        a = r["apostrofi_dritti"]
+        dove = f" (righe {', '.join(map(str, a['righe']))})" if a["righe"] else ""
+        righe.append(f"- Apostrofi dritti: {a['quanti']}{dove} · fuori dall’indice")
+    righe.append("")
     return "\n".join(righe)
 
 
@@ -234,13 +303,17 @@ def main(argomenti=None) -> int:
     parser.add_argument("--json", action="store_true", help="rapporto in JSON")
     parser.add_argument("--max-indice", type=float, default=None,
                         help="esce con 1 se l’indice supera questa soglia")
+    parser.add_argument("--soglie", default=None, help="file JSON con soglie proprie (frase_lunga_parole)")
+    parser.add_argument("--apostrofi", action="store_true",
+                        help="conta anche gli apostrofi dritti (indicatore a parte, fuori dall’indice)")
     opzioni = parser.parse_args(argomenti)
     try:
         markdown = leggi(opzioni.sorgente)
+        soglie = carica_soglie(opzioni.soglie) if opzioni.soglie else None
     except (OSError, ValueError) as errore:
         print(f"Errore nella lettura di {opzioni.sorgente}: {errore}", file=sys.stderr)
         return 2
-    rapporto = analizza(markdown)
+    rapporto = analizza(markdown, apostrofi=opzioni.apostrofi, soglie=soglie)
     rapporto["sorgente"] = opzioni.sorgente
     if opzioni.json:
         print(json.dumps(rapporto, ensure_ascii=False, indent=2))

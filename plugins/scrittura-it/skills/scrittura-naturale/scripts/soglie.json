@@ -1,0 +1,4 @@
+{
+  "_nota": "Soglie dell’indicatore delle frasi lunghe. L’indicatore non dà punti e non entra nell’indice. Sostituiscile con quelle calibrate sui tuoi testi, oppure passa un file con --soglie.",
+  "frase_lunga_parole": 30
+}

@@ -13,8 +13,8 @@ This repository is a plugin marketplace. It currently holds one plugin, **scritt
 
 | Skill | What it does | Command |
 |---|---|---|
-| **scrittura-naturale** | Finds the typical patterns of AI writing in Italian (the “it’s not X, it’s Y” contrast, “in today’s world” openers, filler transitions, English calques, uniform rhythm) and suggests rewrites | `/scrittura-it:scrittura-naturale text.md` |
-| **citabilita** | Checks whether an article can be cited by generative engines: a direct answer under each heading, self-contained sections, headings that name the topic, figures with year and source | `/scrittura-it:citabilita https://…` |
+| **scrittura-naturale** | Finds the typical patterns of AI writing in Italian (the “it’s not X, it’s Y” contrast, “in today’s world” openers, filler transitions, English calques, hollow promises, uniform rhythm) and suggests rewrites | `/scrittura-it:scrittura-naturale text.md` |
+| **citabilita** | Checks whether an article can be cited by generative engines: a direct answer under each heading, self-contained sections, headings that name the topic, descriptive link text, a list of acronyms to explain, figures with year and source | `/scrittura-it:citabilita https://…` |
 | **stesura-seo-geo** | From keyword to article: capped research, brief and outline for approval, drafting, final checks with the other two skills | `/scrittura-it:stesura-seo-geo "keyword"` |
 
 The skills also trigger on their own when a request matches. They answer in Italian.
@@ -40,7 +40,7 @@ Each skill splits the work in two: a **script** runs the mechanical checks (regu
 
 ## Limits
 
-Scores are indicative. Thresholds are starting values to calibrate on your own texts. Web pages are read from HTML without running JavaScript.
+Scores are indicative. Thresholds and bands are starting values to calibrate on your own texts (the index bands live in the code, `FASCE` in `naturale.py`, not in the thresholds file; long sentences are counted by splitting words on spaces); they were not calibrated in 0.2.0, because I had no suitable set of texts to compare. Web pages are read from HTML without running JavaScript.
 
 ## License
 

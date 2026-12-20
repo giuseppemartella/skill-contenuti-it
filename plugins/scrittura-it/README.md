@@ -1,6 +1,6 @@
 # scrittura-it
 
-Tre skill per testi in italiano: scrittura naturale, citabilità per i motori generativi, stesura di articoli SEO e GEO. Versione 0.1.0.
+Tre skill per testi in italiano: scrittura naturale, citabilità per i motori generativi, stesura di articoli SEO e GEO. Versione 0.2.0.
 
 ## Installazione
 
@@ -14,15 +14,16 @@ Oppure, dal terminale: `claude plugin marketplace add giuseppemartella/skill-con
 
 Trova gli schemi tipici della scrittura AI e propone riscritture senza applicarle. Riscrive il file solo su richiesta, in una copia con suffisso `-naturale`.
 
-- Schemi cercati: 18, descritti in [skills/scrittura-naturale/references/regole.md](skills/scrittura-naturale/references/regole.md).
-- Per aggiungerne uno: una voce in `scripts/schemi.py` con il suo esempio; i test controllano che lo trovi.
+- Schemi e controlli: 23, descritti in [skills/scrittura-naturale/references/regole.md](skills/scrittura-naturale/references/regole.md).
+- Per aggiungerne uno: una voce in `scripts/schemi.py`. Ogni espressione deve avere un esempio che la trovi (`esempio` o `esempi_extra`): i test lo controllano per ognuna.
+- Indicatori senza punti, fuori dall’indice: frasi oltre 30 parole, contate separando le parole con gli spazi (soglia in `scripts/soglie.json`; le fasce dell’indice stanno nel codice) e, con `--apostrofi`, apostrofi dritti.
 - Modello: Sonnet.
 
 ## citabilita
 
 Controlla che ogni sezione di un articolo sia un passaggio citabile: risposta diretta, nessun rimando, titolo con l’argomento, misura giusta, cifre con anno e fonte. Non inventa fonti: le chiede.
 
-- Controlli: 12, descritti in [skills/citabilita/references/criteri.md](skills/citabilita/references/criteri.md).
+- Controlli: 16, più un avviso (FAQ in chiusura, per i testi sopra le 800 parole) e due indicatori (H2 in forma di domanda, sigle non sciolte), tutti senza penalità, descritti in [skills/citabilita/references/criteri.md](skills/citabilita/references/criteri.md).
 - Soglie in `scripts/soglie.json`; un file `soglie-citabilita.json` nel progetto le sostituisce.
 - Modello: Sonnet.
 

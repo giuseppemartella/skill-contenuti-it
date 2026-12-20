@@ -13,8 +13,8 @@ Il repository è un marketplace di plugin. Per ora contiene un plugin, **scrittu
 
 | Skill | Cosa fa | Comando |
 |---|---|---|
-| **scrittura-naturale** | Trova gli schemi tipici della scrittura AI in italiano (contrapposizione «non è X, ma Y», aperture sul «mondo di oggi», formule di passaggio, calchi, ritmo uniforme) e propone riscritture | `/scrittura-it:scrittura-naturale testo.md` |
-| **citabilita** | Controlla se un articolo è citabile dai motori generativi: risposta diretta sotto ogni titolo, sezioni autonome, titoli con l’argomento, cifre con anno e fonte | `/scrittura-it:citabilita https://…` |
+| **scrittura-naturale** | Trova gli schemi tipici della scrittura AI in italiano (contrapposizione «non è X, ma Y», aperture sul «mondo di oggi», formule di passaggio, calchi, promesse enfatiche, ritmo uniforme) e propone riscritture | `/scrittura-it:scrittura-naturale testo.md` |
+| **citabilita** | Controlla se un articolo è citabile dai motori generativi: risposta diretta sotto ogni titolo, sezioni autonome, titoli con l’argomento, link con testo descrittivo, elenco delle sigle da spiegare, cifre con anno e fonte | `/scrittura-it:citabilita https://…` |
 | **stesura-seo-geo** | Dalla keyword all’articolo: ricerca con tetto, brief e scaletta da approvare, stesura, controlli finali con le altre due skill | `/scrittura-it:stesura-seo-geo "keyword"` |
 
 Le skill si attivano anche da sole, quando la richiesta corrisponde («rendi più naturale questo testo», «è citabile per ChatGPT?», «scrivimi un articolo su…»).
@@ -85,7 +85,7 @@ Leggono Markdown, testo, Word (.docx), HTML e URL.
 ## Limiti
 
 - Gli indici e i punteggi sono indicativi: misurano schemi e struttura, non dicono chi ha scritto un testo né garantiscono una citazione.
-- Le soglie sono valori iniziali, da calibrare sui propri testi (istruzioni in `references/` di ogni skill).
+- Le soglie e le fasce sono valori iniziali, da calibrare sui propri testi (istruzioni in `references/` di ogni skill). Le fasce dell’indice di `scrittura-naturale` stanno nel codice (`FASCE` in `naturale.py`), non nel file delle soglie; le frasi lunghe si contano separando le parole con gli spazi. Nella 0.2.0 non sono state calibrate, perché non avevo un gruppo di testi adatto al confronto.
 - Le pagine web vengono lette dall’HTML, senza eseguire JavaScript.
 - `stesura-seo-geo` usa la ricerca web e il modello Opus: costa più delle altre due. Il costo medio per articolo sarà indicato qui dopo le prime misure.
 

@@ -26,7 +26,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from documento import blocchi, frasi, leggi, parole, pulisci  # noqa: E402
 
-VERSIONE = "0.1.0"
+VERSIONE = "0.2.0"
 SOGLIE_PREDEFINITE = Path(__file__).resolve().parent / "soglie.json"
 
 CONTROLLI = {
@@ -42,7 +42,14 @@ CONTROLLI = {
     "MISURA": ("Sezione H2 fuori misura", 2),
     "PARAGRAFO": ("Paragrafo troppo lungo", 2),
     "CIFRE": ("Cifra senza anno o senza fonte", 3),
+    "TITOLO_FINTO": ("Titolo in grassetto al posto dello stile di titolo", 1),
+    "ANCORA": ("Testo del link generico", 2),
+    "CONNETTIVO": ("La sezione si apre con un connettivo", 1),
+    "DIMOSTRATIVO": ("Il paragrafo si apre con un dimostrativo usato come pronome", 1),
 }
+
+# Controlli la cui segnalazione decide il modello leggendo il contesto.
+GIUDIZI = {"TITOLO_FINTO": "dubbio", "CONNETTIVO": "dubbio", "DIMOSTRATIVO": "dubbio"}
 
 _PREAMBOLO = re.compile(
     r"^(?:prima\s+di\s+(?:rispondere|capire|vedere|entrare|parlare|addentrarci)|"
@@ -64,7 +71,7 @@ _RIMANDI = re.compile(
     r"\b(?:sopra|sotto)\s+(?:citat|indicat|riportat|descritt)\w*\b|"
     r"\bnel(?:la)?\s+(?:paragrafo|capitolo|sezione)\s+(?:precedente|successiv[oa]|seguente)\b|"
     r"\b(?:precedentemente|in\s+precedenza)\b|"
-    r"\bcome\s+vedremo\b|\bpiù\s+avanti\b",
+    r"\bcome\s+vedremo\b|\bpiù\s+avanti\b|\bvedi\s+sopra\b",
     re.IGNORECASE,
 )
 _CIFRA = re.compile(
@@ -76,6 +83,14 @@ _CIFRA = re.compile(
     r")",
     re.IGNORECASE,
 )
+_TUTTO_IN_GRASSETTO = re.compile(r"(?:\*\*|__)(?!\s)[^*_]{1,200}?(?<!\s)(?:\*\*|__)")
+_LINK = re.compile(r"(?<!!)\[([^\]]+)\]\(([^)\s]*)[^)]*\)")
+_PRIMA_PAROLA = re.compile(r"^\W*([A-Za-zÀ-ÿ]+)(\W*)(\w+)?")
+_SIGLA = re.compile(r"(?<![\w’'/.-])([A-ZÀ-Ý]{2,6})(?![\w’'/.-]|\.[A-Za-z])")
+_NUMERI_ROMANI = re.compile(r"^(?=[IVX])X{0,3}(?:IX|IV|V?I{0,3})$")  # da I a XXXIX
+_RIFERIMENTO_NORMATIVO = re.compile(r"^\s+(?:n\.\s*)?\d+(?:[/-]\d+)?\b")
+_INDIRIZZO = re.compile(r"https?://\S+")
+_TITOLO_FAQ = re.compile(r"^(?:domande\s+frequenti|faq)\b", re.IGNORECASE)
 _ANNO = re.compile(r"\b(?:19|20)\d{2}\b")
 _FONTE = re.compile(
     r"\b(?:secondo|fonte|fonti|dati|rapporto|report|indagine|studio|ricerca|stima|stime|"
@@ -99,6 +114,17 @@ def _radici(keyword: str) -> list:
     return sorted({p[:4] for p in parole(_norma(keyword)) if len(p) >= 4 and p not in _PAROLE_VUOTE})
 
 
+def _espansione_dopo(sigla: str, dopo: str, parole_vuote: set) -> bool:
+    """«GAR, Gruppo Amatori Rosmarino»: le iniziali delle parole che seguono (senza
+    articoli e preposizioni) formano la sigla."""
+    trovato = re.match(r"\s*[,–—:-]\s*([^.;()]{3,120})", dopo)
+    if not trovato:
+        return False
+    iniziali = "".join(w[0] for w in re.findall(r"[A-Za-zÀ-ÿ’']+", trovato.group(1))
+                       if w.lower() not in parole_vuote)
+    return iniziali.upper().startswith(sigla)
+
+
 def carica_soglie(percorso: str | None = None) -> dict:
     with open(percorso or SOGLIE_PREDEFINITE, encoding="utf-8") as file:
         return json.load(file)
@@ -110,14 +136,19 @@ def analizza(markdown: str, keyword: str | None = None, soglie: dict | None = No
     if soglie:
         s.update(soglie)
     generici = {_norma(v) for v in s["heading_generici"]}
+    ancore_generiche = {_norma(v) for v in s["anchor_generici"]}
+    connettivo = re.compile(
+        r"^\W*(?:" + "|".join(re.escape(v) for v in s["connettivi_iniziali"]) + r")\b[,\s]", re.IGNORECASE)
     senza_misura = [_norma(v) for v in s["sezioni_senza_misura"]]
     bl = [b for b in blocchi(markdown) if b.tipo in ("titolo", "paragrafo", "elenco", "tabella")]
     problemi = []
+    avvisi = []  # segnalazioni senza penalità: non entrano nel punteggio
+    sigle_non_sciolte = []  # indicatore senza penalità: sigle senza spiegazione alla prima occorrenza
 
     def segnala(codice, riga, sezione, dettaglio, estratto=""):
         nome, peso = CONTROLLI[codice]
-        problemi.append({"codice": codice, "nome": nome, "peso": peso, "riga": riga,
-                         "sezione": sezione, "dettaglio": dettaglio, "estratto": estratto})
+        problemi.append({"codice": codice, "nome": nome, "peso": peso, "giudizio": GIUDIZI.get(codice),
+                         "riga": riga, "sezione": sezione, "dettaglio": dettaglio, "estratto": estratto})
 
     titoli = [(i, b) for i, b in enumerate(bl) if b.tipo == "titolo"]
     corpo = [b for b in bl if b.tipo != "titolo"]
@@ -134,6 +165,25 @@ def analizza(markdown: str, keyword: str | None = None, soglie: dict | None = No
             segnala("SALTO", b.riga, pulisci(b.testo), f"da H{precedente} a H{b.livello}")
         precedente = b.livello
 
+    # Titoli finti: il grassetto al posto dello stile di titolo. Word e HTML non
+    # portano il grassetto fino allo script: il controllo vale per il Markdown.
+    avvertenze = {_norma(v) for v in s["titolo_finto_eccezioni"]}
+
+    def avvertenza(testo):
+        """«**Attenzione**», «**Nota bene**» o una riga con i due punti non sono titoli finti."""
+        return ":" in testo or _norma(pulisci(testo)).strip(" !.") in avvertenze
+
+    for b in bl:
+        if avvertenza(b.testo):
+            continue
+        if b.tipo == "titolo" and _TUTTO_IN_GRASSETTO.fullmatch(b.testo.strip()):
+            segnala("TITOLO_FINTO", b.riga, pulisci(b.testo), "il testo del titolo è tutto in grassetto")
+        elif (b.tipo == "paragrafo" and _TUTTO_IN_GRASSETTO.fullmatch(b.testo)
+              and len(parole(pulisci(b.testo))) <= s["titolo_finto_max_parole"]
+              and re.search(r"[^\W\d_]", b.testo) and not re.search(r"[.:;]\s*(?:\*\*|__)$", b.testo)):
+            segnala("TITOLO_FINTO", b.riga, "", "paragrafo breve tutto in grassetto, senza punto: sembra un titolo",
+                    pulisci(b.testo)[:120])
+
     # Titoli generici o che non nominano l’argomento.
     radici = _radici(keyword) if keyword else []
     for _, b in titoli:
@@ -148,6 +198,7 @@ def analizza(markdown: str, keyword: str | None = None, soglie: dict | None = No
                     f"nessuna parola della keyword ({', '.join(radici)}…)")
 
     # Inizio di ogni sezione: risposta diretta, niente preamboli né rimandi.
+    righe_anafora = set()
     for i, b in titoli:
         if b.livello < 2 or b.livello > 4:
             continue
@@ -167,13 +218,71 @@ def analizza(markdown: str, keyword: str | None = None, soglie: dict | None = No
         if _PREAMBOLO.match(prima):
             segnala("PREAMBOLO", dopo.riga, titolo, "la prima frase prepara invece di rispondere", prima[:120])
         elif _ANAFORA.match(prima):
+            righe_anafora.add(dopo.riga)
             segnala("ANAFORA", dopo.riga, titolo, "la prima frase rimanda a qualcosa fuori dalla sezione", prima[:120])
+        elif connettivo.match(prima):
+            segnala("CONNETTIVO", dopo.riga, titolo,
+                    "la prima frase continua un discorso: estratta da sola non si capisce", prima[:120])
         if prima.endswith("?"):
             segnala("RISPOSTA", dopo.riga, titolo, "la sezione si apre con una domanda", prima[:120])
         elif len(parole(prima)) > s["risposta_max_parole"]:
             segnala("RISPOSTA", dopo.riga, titolo,
                     f"prima frase di {len(parole(prima))} parole (massimo {s['risposta_max_parole']})",
                     prima[:120])
+
+    # Testo dei link: «clicca qui» non dice al motore dove porta il link.
+    for b in bl:
+        for trovato in _LINK.finditer(b.testo):
+            if _norma(pulisci(trovato.group(1))) in ancore_generiche:
+                segnala("ANCORA", b.riga, "", f"link con testo generico «{pulisci(trovato.group(1))}»",
+                        pulisci(b.testo)[:120])
+
+    # Paragrafi che aprono con «Ciò», «Tale», «Questo è…»: rimandano al paragrafo
+    # prima senza nominarlo. Quelli già segnalati come ANAFORA non si contano due volte.
+    pronomi = {v.lower() for v in s["dimostrativi_pronomi"]}
+    determinativi = {v.lower() for v in s["dimostrativi_determinativi"]}
+    verbi = {v.lower() for v in s["dimostrativi_verbi"]}
+    for b in corpo:
+        if b.tipo != "paragrafo" or b.riga in righe_anafora:
+            continue
+        trovato = _PRIMA_PAROLA.match(pulisci(b.testo))
+        if not trovato:
+            continue
+        parola, separatore, dopo_parola = trovato.group(1).lower(), trovato.group(2), (trovato.group(3) or "").lower()
+        if parola == "ciò" and dopo_parola == "che":
+            continue  # «Ciò che conta…»: il pronome è relativo e la frase si regge da sola
+        if parola in pronomi or (parola in determinativi and (dopo_parola in verbi or "," in separatore)):
+            segnala("DIMOSTRATIVO", b.riga, "", f"il paragrafo apre con «{trovato.group(1)}», che rimanda al paragrafo prima senza nominarlo",
+                    pulisci(b.testo)[:120])
+
+    # Sigle: alla prima occorrenza nel corpo conviene spiegarle («Gruppo Amatori
+    # Rosmarino (GAR)», «GAR, Gruppo Amatori Rosmarino»). È un indicatore: non è un
+    # problema e non toglie punti. Le sigle già nell’H1 sono il nome dell’argomento
+    # e quelle della lista in soglie.json sono note.
+    sigle_note = {v.upper() for v in s["sigle_note"]}
+    parole_vuote = {v.lower() for v in s["sigle_parole_vuote"]}
+    testo_h1 = " ".join(pulisci(b.testo) for b in h1)
+    sigle_viste: set = set()
+    for b in corpo:
+        if b.tipo not in ("paragrafo", "elenco"):
+            continue
+        testo = _INDIRIZZO.sub(" ", pulisci(b.testo))
+        for trovato in _SIGLA.finditer(testo):
+            sigla = trovato.group(1)
+            if sigla in sigle_note or sigla in sigle_viste or _NUMERI_ROMANI.match(sigla):
+                continue
+            prima, dopo = testo[:trovato.start()], testo[trovato.end():]
+            if re.search(r"[A-ZÀ-Ý]{2,}\s*$", prima) or re.match(r"\s+[A-ZÀ-Ý]{2,}\b", dopo):
+                continue  # parola in maiuscolo accanto a un’altra: enfasi, non una sigla
+            sigle_viste.add(sigla)
+            if sigla in testo_h1 or _RIFERIMENTO_NORMATIVO.match(dopo):
+                continue  # nome dell’argomento, oppure «DM 10/2020»: la sigla è il tipo di atto
+            spiegata = (re.match(r"\s*\(", dopo) or re.search(r"\(\s*$", prima)
+                        or _espansione_dopo(sigla, dopo, parole_vuote)
+                        or re.search(r"\b(?:sigla|acronimo|abbreviazione)\b", testo, re.IGNORECASE))
+            if not spiegata:
+                a, z = max(0, trovato.start() - 40), min(len(testo), trovato.end() + 40)
+                sigle_non_sciolte.append({"sigla": sigla, "riga": b.riga, "estratto": testo[a:z]})
 
     # Rimandi e paragrafi lunghi.
     for b in corpo:
@@ -186,6 +295,22 @@ def analizza(markdown: str, keyword: str | None = None, soglie: dict | None = No
         if b.tipo == "paragrafo" and len(parole(testo)) > s["paragrafo_max_parole"]:
             segnala("PARAGRAFO", b.riga, "",
                     f"{len(parole(testo))} parole (massimo {s['paragrafo_max_parole']})", testo[:80] + "…")
+
+    # FAQ: se c’è, chiude il testo (dopo restano al massimo fonti e note).
+    # L’avviso vale solo per i testi lunghi: un articolo breve può non averla.
+    h2_titoli = [b for _, b in titoli if b.livello == 2]
+    indice_faq = next((n for n, b in enumerate(h2_titoli) if _TITOLO_FAQ.match(pulisci(b.testo))), None)
+    if totale_parole <= s["faq_avviso_min_parole"]:
+        pass
+    elif indice_faq is None:
+        avvisi.append({"codice": "FAQ", "riga": 1,
+                       "dettaglio": "nessuna sezione «Domande frequenti»: valuta se serve, in chiusura"})
+    else:
+        dopo_faq = [b for b in h2_titoli[indice_faq + 1:]
+                    if not any(re.search(rf"\b{re.escape(v)}\b", _norma(pulisci(b.testo))) for v in senza_misura)]
+        if dopo_faq:
+            avvisi.append({"codice": "FAQ", "riga": h2_titoli[indice_faq].riga,
+                           "dettaglio": f"la sezione FAQ non chiude il testo: segue l’H2 «{pulisci(dopo_faq[0].testo)[:50]}»"})
 
     # Misura delle sezioni H2.
     sezioni, corrente = [], None
@@ -227,24 +352,36 @@ def analizza(markdown: str, keyword: str | None = None, soglie: dict | None = No
                 segnala("CIFRE", b.riga, "", f"manca: {mancano}", pulisci(frase)[:120])
 
     problemi.sort(key=lambda p: (p["riga"], p["codice"]))
-    penalita = sum(p["peso"] for p in problemi)
     conteggi: dict = {}
+    per_controllo: dict = {}
     for p in problemi:
         conteggi[p["codice"]] = conteggi.get(p["codice"], 0) + 1
+        per_controllo[p["codice"]] = per_controllo.get(p["codice"], 0) + p["peso"]
+    # Un controllo che scatta molte volte non può affondare da solo il punteggio.
+    per_controllo = {codice: min(punti, s["tetto_penalita_per_controllo"]) for codice, punti in per_controllo.items()}
+    penalita = sum(per_controllo.values())
     h2 = [b for _, b in titoli if b.livello == 2]
     return {
         "versione": VERSIONE,
         "keyword": keyword,
         "parole": totale_parole,
+        "penalita": penalita,
+        "penalita_per_controllo": per_controllo,
         "punteggio": max(0, 100 - penalita),
         "problemi_totali": len(problemi),
         "conteggi": conteggi,
         "indicatori": {
             "titoli_h2": len(h2),
+            "h2_senza_faq": len([b for b in h2 if not _TITOLO_FAQ.match(pulisci(b.testo))]),
+            "sigle_non_sciolte": len(sigle_non_sciolte),
+            "h2_in_forma_di_domanda": len([b for b in h2 if not _TITOLO_FAQ.match(pulisci(b.testo))
+                                           and pulisci(b.testo).rstrip().endswith("?")]),
             "parole_medie_per_h2": round(sum(q for _, q in sezioni) / len(sezioni)) if sezioni else None,
             "cifre_ogni_100_parole": round(cifre / totale_parole * 100, 2) if totale_parole else 0,
         },
         "problemi": problemi,
+        "avvisi": avvisi,
+        "sigle_non_sciolte": sigle_non_sciolte,
     }
 
 
@@ -259,19 +396,26 @@ def in_markdown(rapporto: dict, sorgente: str) -> str:
         "",
     ]
     if r["problemi"]:
-        righe += ["## Problemi", "", "| Riga | Controllo | Sezione | Dettaglio | Estratto |", "|---|---|---|---|---|"]
+        righe += ["## Problemi", "", "| Riga | Controllo | Giudizio | Sezione | Dettaglio | Estratto |", "|---|---|---|---|---|---|"]
         for p in r["problemi"]:
-            celle = [str(p["riga"]), p["codice"], p["sezione"], p["dettaglio"], p["estratto"]]
+            celle = [str(p["riga"]), p["codice"], p["giudizio"] or "", p["sezione"], p["dettaglio"], p["estratto"]]
             righe.append("| " + " | ".join(c.replace("|", "\\|") for c in celle) + " |")
     else:
         righe.append("Nessun problema trovato.")
+    if r["avvisi"]:
+        righe += ["", "## Avvisi (senza penalità)", ""]
+        righe += [f"- Riga {a['riga']} · {a['codice']}: {a['dettaglio']}" for a in r["avvisi"]]
     i = r["indicatori"]
     righe += [
         "",
         "## Indicatori",
         "",
         f"- Sezioni H2: {i['titoli_h2']} · parole medie per sezione: {i['parole_medie_per_h2']}",
+        f"- H2 in forma di domanda: {i['h2_in_forma_di_domanda']} su {i['h2_senza_faq']} (FAQ esclusa) · indicatore, senza penalità",
         f"- Cifre ogni 100 parole: {i['cifre_ogni_100_parole']}",
+        "- Sigle non sciolte: "
+        + (", ".join(f"{x['sigla']} (riga {x['riga']})" for x in r["sigle_non_sciolte"]) or "nessuna")
+        + " · indicatore, senza penalità",
         "",
     ]
     return "\n".join(righe)

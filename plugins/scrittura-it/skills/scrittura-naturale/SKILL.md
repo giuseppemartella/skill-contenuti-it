@@ -17,7 +17,7 @@ Trova i tic della scrittura AI in un testo italiano. Lo script fa il lavoro mecc
    ```bash
    python3 "${CLAUDE_SKILL_DIR}/scripts/naturale.py" "SORGENTE" --json
    ```
-   Lo script usa solo la libreria standard di Python 3.9 o successivo e non modifica il file.
+   Lo script usa solo la libreria standard di Python 3.9 o successivo e non modifica il file. Se l’utente scrive con l’apostrofo tipografico (’) e lo chiede, aggiungi `--apostrofi`: conta gli apostrofi dritti come indicatore a parte, fuori dall’indice. Il rapporto riporta anche, senza punti, le frasi oltre la soglia di `scripts/soglie.json` (30 parole): proponi di spezzarle solo se la lettura ne soffre.
 3. **Giudizio.** Per ogni segnalazione:
    - `certo`: va riscritta, salvo che stia in una citazione o in un nome proprio;
    - `dubbio`: decidi leggendo il contesto con [references/regole.md](references/regole.md). Una sola occorrenza in un testo lungo spesso è legittima; conta la frequenza.
@@ -41,4 +41,6 @@ Trova i tic della scrittura AI in un testo italiano. Lo script fa il lavoro mecc
 
 - L’indice misura la densità degli schemi, non dice chi ha scritto il testo: un testo umano può avere un indice alto e un testo generato un indice basso.
 - Le pagine web vengono lette dall’HTML: i contenuti caricati con JavaScript non arrivano allo script.
-- Le fasce dell’indice sono valori iniziali, da calibrare sui propri testi.
+- Il grassetto arriva allo script solo dai file Markdown: GRASS e GRASSAP non vedono quello dei Word e delle pagine web.
+- Le fasce dell’indice sono valori iniziali, da calibrare sui propri testi. Stanno nel codice (`FASCE` in `scripts/naturale.py`), non in `soglie.json`.
+- Le frasi lunghe si contano separando le parole con gli spazi: un numero o un trattino isolato conta come una parola.

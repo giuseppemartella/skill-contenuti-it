@@ -4,6 +4,10 @@
   "sezione_h2_min_parole": 60,
   "sezione_h2_max_parole": 450,
   "paragrafo_max_parole": 110,
+  "titolo_finto_max_parole": 15,
+  "titolo_finto_eccezioni": ["attenzione", "nota", "nota bene", "importante"],
+  "tetto_penalita_per_controllo": 12,
+  "faq_avviso_min_parole": 800,
   "heading_generici": [
     "introduzione",
     "premessa",
@@ -28,6 +32,48 @@
     "per saperne di più",
     "altro",
     "note finali"
+  ],
+  "anchor_generici": [
+    "clicca qui",
+    "leggi qui",
+    "qui",
+    "approfondisci",
+    "scopri di più",
+    "leggi di più",
+    "questo articolo"
+  ],
+  "connettivi_iniziali": [
+    "inoltre",
+    "infatti",
+    "quindi",
+    "perciò",
+    "dunque",
+    "pertanto",
+    "ma",
+    "però",
+    "allora",
+    "ebbene",
+    "altrimenti",
+    "anzi",
+    "tuttavia"
+  ],
+  "dimostrativi_pronomi": ["ciò", "tale", "tali", "esso", "essa", "essi", "esse"],
+  "dimostrativi_determinativi": ["questo", "questa", "questi", "queste"],
+  "dimostrativi_verbi": [
+    "era", "erano", "significa", "vale", "valgono", "permette", "consente",
+    "rende", "rendono", "porta", "comporta", "dipende", "dimostra", "spiega", "può",
+    "possono", "fa", "fanno", "ha", "hanno", "serve", "servono", "accade", "succede",
+    "avviene", "implica", "richiede", "aiuta", "evita", "riduce", "aumenta", "mostra",
+    "indica", "diventa", "resta", "cambia"
+  ],
+  "sigle_note": [
+    "IVA", "PDF", "FAQ", "UE", "USA", "UK", "ONU", "OMS", "BCE", "ISO", "ISTAT", "INPS", "SRL", "SPA",
+    "URL", "SMS", "GPS", "TV", "PC", "ID", "CV", "OK", "NO", "NB", "AM", "PM", "SIM", "ATM", "IBAN",
+    "PEC", "SPID", "DNA", "RNA", "HIV", "AI", "IA", "HTML", "CSS", "WWW"
+  ],
+  "sigle_parole_vuote": [
+    "di", "del", "della", "dei", "delle", "degli", "dello", "e", "per", "a", "in", "il", "la", "le",
+    "lo", "the", "of", "for", "and", "to", "on"
   ],
   "sezioni_senza_misura": [
     "domande frequenti",
