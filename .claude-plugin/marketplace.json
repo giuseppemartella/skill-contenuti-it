@@ -1,0 +1,14 @@
+{
+  "name": "martella-skill",
+  "description": "Skill per scrivere e rivedere contenuti in italiano con attenzione a SEO, GEO e AEO.",
+  "owner": {
+    "name": "Giuseppe Martella"
+  },
+  "plugins": [
+    {
+      "name": "scrittura-it",
+      "source": "./plugins/scrittura-it",
+      "description": "Tre skill per testi in italiano: scrittura naturale senza tic da AI, citabilità per i motori generativi, stesura di articoli SEO e GEO."
+    }
+  ]
+}

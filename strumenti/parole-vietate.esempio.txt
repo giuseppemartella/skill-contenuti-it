@@ -1,0 +1,16 @@
+# Parole vietate per il controllo di esportazione.
+#
+# Copia questo file in ~/.config/skill-pubbliche/parole-vietate.txt
+# e sostituisci gli esempi con le voci vere. L’elenco vero non va mai
+# nel repository: contiene proprio i nomi da non pubblicare.
+#
+# Una voce per riga. Maiuscole e accenti non contano.
+# Metti: nomi dei clienti e dei loro marchi, domini, nomi delle persone
+# di riferimento, città e numero delle sedi se rendono riconoscibile un
+# cliente, nomi interni di cartelle, file e progetti, argomenti troppo
+# specifici di un cliente.
+
+NomeCliente
+nomecliente.it
+Nome Cognome del referente
+nome interno di un progetto

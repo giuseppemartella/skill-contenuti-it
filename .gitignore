@@ -1,0 +1,16 @@
+# Risultati delle prove con claude plugin eval
+plugins/*/evals/results/
+
+# Python
+__pycache__/
+*.pyc
+
+# macOS
+.DS_Store
+
+# Mai nel repository
+parole-vietate.txt
+*.docx
+*.xlsx
+*.pdf
+privato/

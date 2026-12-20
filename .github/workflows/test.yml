@@ -1,0 +1,23 @@
+name: Test
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.9", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: PyYAML per controllare il frontmatter
+        run: pip install pyyaml
+      - name: Test degli script e del repository
+        run: python -m unittest discover -s tests -v
+      - name: Controllo di esportazione (parte generica)
+        run: python strumenti/controllo-esportazione.py

@@ -1,0 +1,14 @@
+{
+  "name": "scrittura-it",
+  "displayName": "Scrittura in italiano (SEO, GEO, AEO)",
+  "version": "0.1.0",
+  "description": "Tre skill per testi in italiano: scrittura naturale senza tic da AI, citabilità per i motori generativi, stesura di articoli SEO e GEO.",
+  "author": {
+    "name": "Giuseppe Martella",
+    "url": "https://giuseppemartella.it"
+  },
+  "homepage": "https://github.com/giuseppemartella/skill-contenuti-it",
+  "repository": "https://github.com/giuseppemartella/skill-contenuti-it",
+  "license": "MIT",
+  "keywords": ["italiano", "seo", "geo", "aeo", "content-writing", "scrittura", "citabilità"]
+}

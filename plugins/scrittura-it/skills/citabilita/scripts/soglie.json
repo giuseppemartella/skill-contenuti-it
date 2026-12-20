@@ -1,0 +1,40 @@
+{
+  "_nota": "Valori iniziali. Sostituiscili con quelli calibrati sui tuoi testi e indica la data della calibrazione nel CHANGELOG.",
+  "risposta_max_parole": 40,
+  "sezione_h2_min_parole": 60,
+  "sezione_h2_max_parole": 450,
+  "paragrafo_max_parole": 110,
+  "heading_generici": [
+    "introduzione",
+    "premessa",
+    "panoramica",
+    "conclusione",
+    "conclusioni",
+    "considerazioni finali",
+    "in conclusione",
+    "riepilogo",
+    "riassunto",
+    "approfondimento",
+    "approfondimenti",
+    "vantaggi",
+    "svantaggi",
+    "pro e contro",
+    "caratteristiche",
+    "costi",
+    "prezzi",
+    "cos’è",
+    "cosa sapere",
+    "tutto quello che c’è da sapere",
+    "per saperne di più",
+    "altro",
+    "note finali"
+  ],
+  "sezioni_senza_misura": [
+    "domande frequenti",
+    "faq",
+    "fonti",
+    "bibliografia",
+    "riferimenti",
+    "note"
+  ]
+}
